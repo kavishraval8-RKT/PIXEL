@@ -376,7 +376,7 @@ unverified or stale figures.
 
 ## Further Work
 
-- Connect a `ZERO` SPI master to PIXEL for system-level CPU/GPU co-simulation.
+- Connect `ZERO's` SPI master to PIXEL for system-level CPU/GPU co-simulation.
 - Explore writable sprite RAM or a background tilemap.
 - Investigate richer raster effects or fixed-point geometry while preserving
   the real-time pixel deadline.
