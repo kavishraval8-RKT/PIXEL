@@ -22,6 +22,12 @@ module tt_um_kavish_pixel_gpu (
     wire hsync_n;
     wire vsync_n;
     wire vblank_start;
+    wire vblank_active = (y >= 10'd480);
+
+    wire host_mode = ui_in[3];
+    wire [7:0] cmd_addr;
+    wire [7:0] cmd_data;
+    wire cmd_valid;
 
     reg [9:0] frame_cnt;
 
@@ -32,7 +38,6 @@ module tt_um_kavish_pixel_gpu (
     reg [5:0] sp0_color;
     reg [1:0] sp0_glyph;
     reg sp0_en;
-
     reg [9:0] sp1_x;
     reg [9:0] sp1_y;
     reg signed [2:0] sp1_vx;
@@ -40,7 +45,6 @@ module tt_um_kavish_pixel_gpu (
     reg [5:0] sp1_color;
     reg [1:0] sp1_glyph;
     reg sp1_en;
-
     reg [9:0] sp2_x;
     reg [9:0] sp2_y;
     reg signed [2:0] sp2_vx;
@@ -48,7 +52,6 @@ module tt_um_kavish_pixel_gpu (
     reg [5:0] sp2_color;
     reg [1:0] sp2_glyph;
     reg sp2_en;
-
     reg [9:0] sp3_x;
     reg [9:0] sp3_y;
     reg signed [2:0] sp3_vx;
@@ -74,6 +77,50 @@ module tt_um_kavish_pixel_gpu (
     wire signed [10:0] sp3_y_next = $signed({1'b0, sp3_y}) +
                                     $signed({{8{sp3_vy[2]}}, sp3_vy});
 
+    wire [1:0] host_bg_mode;
+    wire [9:0] host_sp0_x;
+    wire [9:0] host_sp0_y;
+    wire [5:0] host_sp0_color;
+    wire [1:0] host_sp0_glyph;
+    wire host_sp0_en;
+    wire [9:0] host_sp1_x;
+    wire [9:0] host_sp1_y;
+    wire [5:0] host_sp1_color;
+    wire [1:0] host_sp1_glyph;
+    wire host_sp1_en;
+    wire [9:0] host_sp2_x;
+    wire [9:0] host_sp2_y;
+    wire [5:0] host_sp2_color;
+    wire [1:0] host_sp2_glyph;
+    wire host_sp2_en;
+    wire [9:0] host_sp3_x;
+    wire [9:0] host_sp3_y;
+    wire [5:0] host_sp3_color;
+    wire [1:0] host_sp3_glyph;
+    wire host_sp3_en;
+
+    wire [1:0] render_bg_mode = host_mode ? host_bg_mode : ui_in[1:0];
+    wire [9:0] render_sp0_x = host_mode ? host_sp0_x : sp0_x;
+    wire [9:0] render_sp0_y = host_mode ? host_sp0_y : sp0_y;
+    wire [5:0] render_sp0_color = host_mode ? host_sp0_color : sp0_color;
+    wire [1:0] render_sp0_glyph = host_mode ? host_sp0_glyph : sp0_glyph;
+    wire render_sp0_en = host_mode ? host_sp0_en : sp0_en;
+    wire [9:0] render_sp1_x = host_mode ? host_sp1_x : sp1_x;
+    wire [9:0] render_sp1_y = host_mode ? host_sp1_y : sp1_y;
+    wire [5:0] render_sp1_color = host_mode ? host_sp1_color : sp1_color;
+    wire [1:0] render_sp1_glyph = host_mode ? host_sp1_glyph : sp1_glyph;
+    wire render_sp1_en = host_mode ? host_sp1_en : sp1_en;
+    wire [9:0] render_sp2_x = host_mode ? host_sp2_x : sp2_x;
+    wire [9:0] render_sp2_y = host_mode ? host_sp2_y : sp2_y;
+    wire [5:0] render_sp2_color = host_mode ? host_sp2_color : sp2_color;
+    wire [1:0] render_sp2_glyph = host_mode ? host_sp2_glyph : sp2_glyph;
+    wire render_sp2_en = host_mode ? host_sp2_en : sp2_en;
+    wire [9:0] render_sp3_x = host_mode ? host_sp3_x : sp3_x;
+    wire [9:0] render_sp3_y = host_mode ? host_sp3_y : sp3_y;
+    wire [5:0] render_sp3_color = host_mode ? host_sp3_color : sp3_color;
+    wire [1:0] render_sp3_glyph = host_mode ? host_sp3_glyph : sp3_glyph;
+    wire render_sp3_en = host_mode ? host_sp3_en : sp3_en;
+
     wire [1:0] r_next;
     wire [1:0] g_next;
     wire [1:0] b_next;
@@ -89,32 +136,73 @@ module tt_um_kavish_pixel_gpu (
         .vblank_start(vblank_start)
     );
 
+    spi_cmd_rx command_receiver (
+        .clk(clk),
+        .rst_n(rst_n),
+        .spi_cs_n(uio_in[0]),
+        .spi_mosi(uio_in[1]),
+        .spi_sck(uio_in[3]),
+        .cmd_valid(cmd_valid),
+        .cmd_addr(cmd_addr),
+        .cmd_data(cmd_data)
+    );
+
+    gpu_regs registers (
+        .clk(clk),
+        .rst_n(rst_n),
+        .vblank_start(vblank_start),
+        .cmd_valid(cmd_valid),
+        .cmd_addr(cmd_addr),
+        .cmd_data(cmd_data),
+        .bg_mode(host_bg_mode),
+        .sp0_x(host_sp0_x),
+        .sp0_y(host_sp0_y),
+        .sp0_color(host_sp0_color),
+        .sp0_glyph(host_sp0_glyph),
+        .sp0_en(host_sp0_en),
+        .sp1_x(host_sp1_x),
+        .sp1_y(host_sp1_y),
+        .sp1_color(host_sp1_color),
+        .sp1_glyph(host_sp1_glyph),
+        .sp1_en(host_sp1_en),
+        .sp2_x(host_sp2_x),
+        .sp2_y(host_sp2_y),
+        .sp2_color(host_sp2_color),
+        .sp2_glyph(host_sp2_glyph),
+        .sp2_en(host_sp2_en),
+        .sp3_x(host_sp3_x),
+        .sp3_y(host_sp3_y),
+        .sp3_color(host_sp3_color),
+        .sp3_glyph(host_sp3_glyph),
+        .sp3_en(host_sp3_en)
+    );
+
     pixel_pipe renderer (
         .x(x),
         .y(y),
         .video_active(video_active),
         .frame_cnt(frame_cnt),
-        .bg_mode(ui_in[1:0]),
-        .sp0_x(sp0_x),
-        .sp0_y(sp0_y),
-        .sp0_color(sp0_color),
-        .sp0_glyph(sp0_glyph),
-        .sp0_en(sp0_en),
-        .sp1_x(sp1_x),
-        .sp1_y(sp1_y),
-        .sp1_color(sp1_color),
-        .sp1_glyph(sp1_glyph),
-        .sp1_en(sp1_en),
-        .sp2_x(sp2_x),
-        .sp2_y(sp2_y),
-        .sp2_color(sp2_color),
-        .sp2_glyph(sp2_glyph),
-        .sp2_en(sp2_en),
-        .sp3_x(sp3_x),
-        .sp3_y(sp3_y),
-        .sp3_color(sp3_color),
-        .sp3_glyph(sp3_glyph),
-        .sp3_en(sp3_en),
+        .bg_mode(render_bg_mode),
+        .sp0_x(render_sp0_x),
+        .sp0_y(render_sp0_y),
+        .sp0_color(render_sp0_color),
+        .sp0_glyph(render_sp0_glyph),
+        .sp0_en(render_sp0_en),
+        .sp1_x(render_sp1_x),
+        .sp1_y(render_sp1_y),
+        .sp1_color(render_sp1_color),
+        .sp1_glyph(render_sp1_glyph),
+        .sp1_en(render_sp1_en),
+        .sp2_x(render_sp2_x),
+        .sp2_y(render_sp2_y),
+        .sp2_color(render_sp2_color),
+        .sp2_glyph(render_sp2_glyph),
+        .sp2_en(render_sp2_en),
+        .sp3_x(render_sp3_x),
+        .sp3_y(render_sp3_y),
+        .sp3_color(render_sp3_color),
+        .sp3_glyph(render_sp3_glyph),
+        .sp3_en(render_sp3_en),
         .r_out(r_next),
         .g_out(g_next),
         .b_out(b_next)
@@ -246,10 +334,10 @@ module tt_um_kavish_pixel_gpu (
                        vsync_n, b_next[1], g_next[1], r_next[1]};
     end
 
-    assign uio_out = {3'b000, vblank_start, 4'b0000};
-    assign uio_oe = 8'b0001_0000;
+    assign uio_out = {2'b00, vblank_active, vblank_start, 4'b0000};
+    assign uio_oe = 8'b0011_0000;
 
-    wire _unused = &{ena, ui_in[7:3], uio_in};
+    wire _unused = &{ena, ui_in[7:4], uio_in[7:4], uio_in[2]};
 
 endmodule
 
