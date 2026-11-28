@@ -19,14 +19,16 @@ project:
   source_files:
     - "project.v"
     - "vga_sync.v"
+    - "sprite_rom.v"
+    - "pixel_pipe.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "Demo mode"
-  ui[1]: ""
-  ui[2]: ""
+  ui[0]: "BG mode [0]"
+  ui[1]: "BG mode [1]"
+  ui[2]: "Freeze demo"
   ui[3]: ""
   ui[4]: ""
   ui[5]: ""

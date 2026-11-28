@@ -24,11 +24,59 @@ module tt_um_kavish_pixel_gpu (
     wire vblank_start;
 
     reg [9:0] frame_cnt;
-    wire [7:0] anim_x = x[7:0] + {frame_cnt[5:0], 2'b00};
 
-    reg [1:0] r_next;
-    reg [1:0] g_next;
-    reg [1:0] b_next;
+    reg [9:0] sp0_x;
+    reg [9:0] sp0_y;
+    reg signed [2:0] sp0_vx;
+    reg signed [2:0] sp0_vy;
+    reg [5:0] sp0_color;
+    reg [1:0] sp0_glyph;
+    reg sp0_en;
+
+    reg [9:0] sp1_x;
+    reg [9:0] sp1_y;
+    reg signed [2:0] sp1_vx;
+    reg signed [2:0] sp1_vy;
+    reg [5:0] sp1_color;
+    reg [1:0] sp1_glyph;
+    reg sp1_en;
+
+    reg [9:0] sp2_x;
+    reg [9:0] sp2_y;
+    reg signed [2:0] sp2_vx;
+    reg signed [2:0] sp2_vy;
+    reg [5:0] sp2_color;
+    reg [1:0] sp2_glyph;
+    reg sp2_en;
+
+    reg [9:0] sp3_x;
+    reg [9:0] sp3_y;
+    reg signed [2:0] sp3_vx;
+    reg signed [2:0] sp3_vy;
+    reg [5:0] sp3_color;
+    reg [1:0] sp3_glyph;
+    reg sp3_en;
+
+    wire signed [10:0] sp0_x_next = $signed({1'b0, sp0_x}) +
+                                    $signed({{8{sp0_vx[2]}}, sp0_vx});
+    wire signed [10:0] sp0_y_next = $signed({1'b0, sp0_y}) +
+                                    $signed({{8{sp0_vy[2]}}, sp0_vy});
+    wire signed [10:0] sp1_x_next = $signed({1'b0, sp1_x}) +
+                                    $signed({{8{sp1_vx[2]}}, sp1_vx});
+    wire signed [10:0] sp1_y_next = $signed({1'b0, sp1_y}) +
+                                    $signed({{8{sp1_vy[2]}}, sp1_vy});
+    wire signed [10:0] sp2_x_next = $signed({1'b0, sp2_x}) +
+                                    $signed({{8{sp2_vx[2]}}, sp2_vx});
+    wire signed [10:0] sp2_y_next = $signed({1'b0, sp2_y}) +
+                                    $signed({{8{sp2_vy[2]}}, sp2_vy});
+    wire signed [10:0] sp3_x_next = $signed({1'b0, sp3_x}) +
+                                    $signed({{8{sp3_vx[2]}}, sp3_vx});
+    wire signed [10:0] sp3_y_next = $signed({1'b0, sp3_y}) +
+                                    $signed({{8{sp3_vy[2]}}, sp3_vy});
+
+    wire [1:0] r_next;
+    wire [1:0] g_next;
+    wire [1:0] b_next;
 
     vga_sync timing (
         .clk(clk),
@@ -41,31 +89,151 @@ module tt_um_kavish_pixel_gpu (
         .vblank_start(vblank_start)
     );
 
+    pixel_pipe renderer (
+        .x(x),
+        .y(y),
+        .video_active(video_active),
+        .frame_cnt(frame_cnt),
+        .bg_mode(ui_in[1:0]),
+        .sp0_x(sp0_x),
+        .sp0_y(sp0_y),
+        .sp0_color(sp0_color),
+        .sp0_glyph(sp0_glyph),
+        .sp0_en(sp0_en),
+        .sp1_x(sp1_x),
+        .sp1_y(sp1_y),
+        .sp1_color(sp1_color),
+        .sp1_glyph(sp1_glyph),
+        .sp1_en(sp1_en),
+        .sp2_x(sp2_x),
+        .sp2_y(sp2_y),
+        .sp2_color(sp2_color),
+        .sp2_glyph(sp2_glyph),
+        .sp2_en(sp2_en),
+        .sp3_x(sp3_x),
+        .sp3_y(sp3_y),
+        .sp3_color(sp3_color),
+        .sp3_glyph(sp3_glyph),
+        .sp3_en(sp3_en),
+        .r_out(r_next),
+        .g_out(g_next),
+        .b_out(b_next)
+    );
+
     always @(posedge clk) begin
-        if (!rst_n)
+        if (!rst_n) begin
             frame_cnt <= 10'd0;
-        else if (vblank_start)
+
+            sp0_x <= 10'd40;
+            sp0_y <= 10'd4;
+            sp0_vx <= 3'sd2;
+            sp0_vy <= 3'sd1;
+            sp0_color <= 6'b00_11_11;
+            sp0_glyph <= 2'd0;
+            sp0_en <= 1'b1;
+
+            sp1_x <= 10'd200;
+            sp1_y <= 10'd120;
+            sp1_vx <= -3'sd1;
+            sp1_vy <= 3'sd2;
+            sp1_color <= 6'b00_11_00;
+            sp1_glyph <= 2'd1;
+            sp1_en <= 1'b1;
+
+            sp2_x <= 10'd420;
+            sp2_y <= 10'd240;
+            sp2_vx <= 3'sd1;
+            sp2_vy <= -3'sd2;
+            sp2_color <= 6'b11_11_00;
+            sp2_glyph <= 2'd2;
+            sp2_en <= 1'b1;
+
+            sp3_x <= 10'd520;
+            sp3_y <= 10'd360;
+            sp3_vx <= -3'sd2;
+            sp3_vy <= -3'sd1;
+            sp3_color <= 6'b11_00_00;
+            sp3_glyph <= 2'd3;
+            sp3_en <= 1'b1;
+        end else if (vblank_start) begin
             frame_cnt <= frame_cnt + 10'd1;
-    end
 
-    always @* begin
-        r_next = 2'b00;
-        g_next = 2'b00;
-        b_next = 2'b00;
+            if (!ui_in[2]) begin
+                if (sp0_x_next < 11'sd4) begin
+                    sp0_x <= 10'd4;
+                    sp0_vx <= -sp0_vx;
+                end else if (sp0_x_next > 11'sd604) begin
+                    sp0_x <= 10'd604;
+                    sp0_vx <= -sp0_vx;
+                end else begin
+                    sp0_x <= sp0_x_next[9:0];
+                end
+                if (sp0_y_next < 11'sd4) begin
+                    sp0_y <= 10'd4;
+                    sp0_vy <= -sp0_vy;
+                end else if (sp0_y_next > 11'sd444) begin
+                    sp0_y <= 10'd444;
+                    sp0_vy <= -sp0_vy;
+                end else begin
+                    sp0_y <= sp0_y_next[9:0];
+                end
 
-        if (video_active) begin
-            if (x < 10'd4 || x >= 10'd636 || y < 10'd4 || y >= 10'd476) begin
-                r_next = 2'b11;
-                g_next = 2'b11;
-                b_next = 2'b11;
-            end else if (ui_in[0]) begin
-                r_next = x[7:6];
-                g_next = y[7:6];
-                b_next = {y[8], x[8]};
-            end else begin
-                r_next = anim_x[7:6];
-                g_next = y[7:6];
-                b_next = anim_x[6:5] ^ y[6:5];
+                if (sp1_x_next < 11'sd4) begin
+                    sp1_x <= 10'd4;
+                    sp1_vx <= -sp1_vx;
+                end else if (sp1_x_next > 11'sd604) begin
+                    sp1_x <= 10'd604;
+                    sp1_vx <= -sp1_vx;
+                end else begin
+                    sp1_x <= sp1_x_next[9:0];
+                end
+                if (sp1_y_next < 11'sd4) begin
+                    sp1_y <= 10'd4;
+                    sp1_vy <= -sp1_vy;
+                end else if (sp1_y_next > 11'sd444) begin
+                    sp1_y <= 10'd444;
+                    sp1_vy <= -sp1_vy;
+                end else begin
+                    sp1_y <= sp1_y_next[9:0];
+                end
+
+                if (sp2_x_next < 11'sd4) begin
+                    sp2_x <= 10'd4;
+                    sp2_vx <= -sp2_vx;
+                end else if (sp2_x_next > 11'sd604) begin
+                    sp2_x <= 10'd604;
+                    sp2_vx <= -sp2_vx;
+                end else begin
+                    sp2_x <= sp2_x_next[9:0];
+                end
+                if (sp2_y_next < 11'sd4) begin
+                    sp2_y <= 10'd4;
+                    sp2_vy <= -sp2_vy;
+                end else if (sp2_y_next > 11'sd444) begin
+                    sp2_y <= 10'd444;
+                    sp2_vy <= -sp2_vy;
+                end else begin
+                    sp2_y <= sp2_y_next[9:0];
+                end
+
+                if (sp3_x_next < 11'sd4) begin
+                    sp3_x <= 10'd4;
+                    sp3_vx <= -sp3_vx;
+                end else if (sp3_x_next > 11'sd604) begin
+                    sp3_x <= 10'd604;
+                    sp3_vx <= -sp3_vx;
+                end else begin
+                    sp3_x <= sp3_x_next[9:0];
+                end
+                if (sp3_y_next < 11'sd4) begin
+                    sp3_y <= 10'd4;
+                    sp3_vy <= -sp3_vy;
+                end else if (sp3_y_next > 11'sd444) begin
+                    sp3_y <= 10'd444;
+                    sp3_vy <= -sp3_vy;
+                end else begin
+                    sp3_y <= sp3_y_next[9:0];
+                end
             end
         end
     end
@@ -81,7 +249,7 @@ module tt_um_kavish_pixel_gpu (
     assign uio_out = {3'b000, vblank_start, 4'b0000};
     assign uio_oe = 8'b0001_0000;
 
-    wire _unused = &{ena, ui_in[7:1], uio_in, anim_x[4:0], frame_cnt[9:6]};
+    wire _unused = &{ena, ui_in[7:3], uio_in};
 
 endmodule
 
