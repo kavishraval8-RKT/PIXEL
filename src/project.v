@@ -1,27 +1,88 @@
 /*
- * Copyright (c) 2024 Your Name
+ * Copyright (c) 2024 Kavish Raval
  * SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
 
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_kavish_pixel_gpu (
+    input  wire [7:0] ui_in,
+    output reg  [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+    wire [9:0] x;
+    wire [9:0] y;
+    wire video_active;
+    wire hsync_n;
+    wire vsync_n;
+    wire vblank_start;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+    reg [9:0] frame_cnt;
+    wire [11:0] anim_x = {2'b00, x} + {frame_cnt, 2'b00};
+
+    reg [1:0] r_next;
+    reg [1:0] g_next;
+    reg [1:0] b_next;
+
+    vga_sync timing (
+        .clk(clk),
+        .rst_n(rst_n),
+        .x(x),
+        .y(y),
+        .video_active(video_active),
+        .hsync_n(hsync_n),
+        .vsync_n(vsync_n),
+        .vblank_start(vblank_start)
+    );
+
+    always @(posedge clk) begin
+        if (!rst_n)
+            frame_cnt <= 10'd0;
+        else if (vblank_start)
+            frame_cnt <= frame_cnt + 10'd1;
+    end
+
+    always @* begin
+        r_next = 2'b00;
+        g_next = 2'b00;
+        b_next = 2'b00;
+
+        if (video_active) begin
+            if (x < 10'd4 || x >= 10'd636 || y < 10'd4 || y >= 10'd476) begin
+                r_next = 2'b11;
+                g_next = 2'b11;
+                b_next = 2'b11;
+            end else if (ui_in[0]) begin
+                r_next = x[7:6];
+                g_next = y[7:6];
+                b_next = {y[8], x[8]};
+            end else begin
+                r_next = anim_x[7:6];
+                g_next = y[7:6];
+                b_next = anim_x[6:5] ^ y[6:5];
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (!rst_n)
+            uo_out <= 8'b1000_1000;
+        else
+            uo_out <= {hsync_n, b_next[0], g_next[0], r_next[0],
+                       vsync_n, b_next[1], g_next[1], r_next[1]};
+    end
+
+    assign uio_out = {3'b000, vblank_start, 4'b0000};
+    assign uio_oe = 8'b0001_0000;
+
+    wire _unused = &{ena, ui_in[7:1], uio_in};
 
 endmodule
+
+`default_nettype wire

@@ -3,38 +3,46 @@
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles
+from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer
+
+
+def decode_rgb(value):
+    red = (((value >> 0) & 1) << 1) | ((value >> 4) & 1)
+    green = (((value >> 1) & 1) << 1) | ((value >> 5) & 1)
+    blue = (((value >> 2) & 1) << 1) | ((value >> 6) & 1)
+    return red, green, blue
 
 
 @cocotb.test()
-async def test_project(dut):
-    dut._log.info("Start")
-
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
-
-    # Reset
-    dut._log.info("Reset")
+async def test_video_timing_and_blanking(dut):
+    clock = Clock(dut.clk, 40, unit="ns")
     dut.ena.value = 1
     dut.ui_in.value = 0
     dut.uio_in.value = 0
     dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
+    cocotb.start_soon(clock.start())
+
+    await ClockCycles(dut.clk, 2)
+    await FallingEdge(dut.clk)
     dut.rst_n.value = 1
 
-    dut._log.info("Test project behavior")
+    hsync_low_cycles = []
+    for cycle in range(1600):
+        await RisingEdge(dut.clk)
+        await Timer(1, unit="ns")
+        output = int(dut.uo_out.value)
+        x = cycle % 800
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+        if cycle < 4:
+            assert decode_rgb(output) == (3, 3, 3), "Expected white border at line start"
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+        if 640 <= x < 800:
+            assert decode_rgb(output) == (0, 0, 0), f"Pixel {x} in horizontal blanking was not black"
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
+        expected_hsync_n = not (656 <= x < 752)
+        assert ((output >> 7) & 1) == expected_hsync_n, f"Incorrect HSYNC at cycle {cycle}"
+        if not ((output >> 7) & 1):
+            hsync_low_cycles.append(cycle)
 
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+    expected_low_cycles = list(range(656, 752)) + list(range(1456, 1552))
+    assert hsync_low_cycles == expected_low_cycles
