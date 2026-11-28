@@ -24,7 +24,7 @@ module tt_um_kavish_pixel_gpu (
     wire vblank_start;
 
     reg [9:0] frame_cnt;
-    wire [11:0] anim_x = {2'b00, x} + {frame_cnt, 2'b00};
+    wire [7:0] anim_x = x[7:0] + {frame_cnt[5:0], 2'b00};
 
     reg [1:0] r_next;
     reg [1:0] g_next;
@@ -81,7 +81,7 @@ module tt_um_kavish_pixel_gpu (
     assign uio_out = {3'b000, vblank_start, 4'b0000};
     assign uio_oe = 8'b0001_0000;
 
-    wire _unused = &{ena, ui_in[7:1], uio_in};
+    wire _unused = &{ena, ui_in[7:1], uio_in, anim_x[4:0], frame_cnt[9:6]};
 
 endmodule
 
